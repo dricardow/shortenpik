@@ -1,0 +1,321 @@
+openapi: 3.1.0
+info:
+  title: URL Shortener API
+  description: |
+    API para acortar URLs. Este spec es la fuente de verdad del proyecto.
+    Todo el código (interfaces, DTOs) se genera a partir de este archivo.
+  version: 1.0.0
+  contact:
+    name: Spec-Driven Development Demo
+
+servers:
+  - url: http://localhost:8080
+    description: Local development
+
+paths:
+  /shorten:
+    post:
+      operationId: createShortUrl
+      tags:
+        - Shorten
+      summary: Crear una URL acortada
+      description: Recibe una URL larga y devuelve un código corto
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateShortUrlRequest'
+      responses:
+        '201':
+          description: URL acortada creada exitosamente
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ShortUrlResponse'
+        '400':
+          description: URL inválida o mal formada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  '/{shortCode}':
+    get:
+      operationId: redirectToUrl
+      tags:
+        - Redirect
+      summary: Redirigir al destino original
+      description: Busca el código corto y redirige al usuario a la URL original
+      parameters:
+        - name: shortCode
+          in: path
+          required: true
+          schema:
+            type: string
+            pattern: '^[a-zA-Z0-9]{7}$'
+          description: Código corto de 7 caracteres alfanuméricos
+      responses:
+        '302':
+          description: Redirección encontrada
+          headers:
+            Location:
+              schema:
+                type: string
+                format: uri
+              description: URL original a la que redirigir
+        '404':
+          description: Código corto no encontrado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/urls:
+    get:
+      operationId: listUrls
+      tags:
+        - URLs
+      summary: Listar todas las URLs acortadas
+      description: Devuelve una lista paginada de todas las URLs acortadas
+      parameters:
+        - name: page
+          in: query
+          required: false
+          schema:
+            type: integer
+            default: 0
+            minimum: 0
+          description: Número de página (0-indexed)
+        - name: size
+          in: query
+          required: false
+          schema:
+            type: integer
+            default: 20
+            minimum: 1
+            maximum: 100
+          description: Tamaño de página
+      responses:
+        '200':
+          description: Lista de URLs acortadas
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ShortUrlResponse'
+
+  '/api/urls/{shortCode}':
+    get:
+      operationId: getUrlInfo
+      tags:
+        - URLs
+      summary: Obtener información de una URL
+      description: Devuelve los detalles de una URL acortada específica
+      parameters:
+        - name: shortCode
+          in: path
+          required: true
+          schema:
+            type: string
+            pattern: '^[a-zA-Z0-9]{7}$'
+          description: Código corto de 7 caracteres
+      responses:
+        '200':
+          description: Información de la URL
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ShortUrlResponse'
+        '404':
+          description: Código corto no encontrado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+    delete:
+      operationId: deleteUrl
+      tags:
+        - URLs
+      summary: Eliminar una URL acortada
+      description: Elimina permanentemente una URL acortada
+      parameters:
+        - name: shortCode
+          in: path
+          required: true
+          schema:
+            type: string
+            pattern: '^[a-zA-Z0-9]{7}$'
+          description: Código corto a eliminar
+      responses:
+        '204':
+          description: URL eliminada exitosamente
+        '404':
+          description: Código corto no encontrado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+    put:
+      operationId: updateUrlDestination
+      tags:
+        - URLs
+      summary: Actualizar el destino de una URL
+      description: Cambia la URL original a la que apunta un código corto
+      parameters:
+        - name: shortCode
+          in: path
+          required: true
+          schema:
+            type: string
+            pattern: '^[a-zA-Z0-9]{7}$'
+          description: Código corto a actualizar
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateUrlRequest'
+      responses:
+        '200':
+          description: URL actualizada exitosamente
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ShortUrlResponse'
+        '404':
+          description: Código corto no encontrado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  '/api/urls/{shortCode}/stats':
+    get:
+      operationId: getUrlStats
+      tags:
+        - Stats
+      summary: Obtener estadísticas de una URL
+      description: Devuelve estadísticas de clics para una URL acortada
+      parameters:
+        - name: shortCode
+          in: path
+          required: true
+          schema:
+            type: string
+            pattern: '^[a-zA-Z0-9]{7}$'
+          description: Código corto de 7 caracteres
+      responses:
+        '200':
+          description: Estadísticas de la URL
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UrlStatsResponse'
+        '404':
+          description: Código corto no encontrado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+components:
+  schemas:
+    CreateShortUrlRequest:
+      type: object
+      required:
+        - url
+      properties:
+        url:
+          type: string
+          format: uri
+          description: URL larga a acortar
+          example: https://ejemplo.com/muy/larga/que-quiero-acortar
+      additionalProperties: false
+
+    UpdateUrlRequest:
+      type: object
+      required:
+        - url
+      properties:
+        url:
+          type: string
+          format: uri
+          description: Nueva URL de destino
+          example: https://ejemplo.com/nuevo/destino
+      additionalProperties: false
+
+    ShortUrlResponse:
+      type: object
+      properties:
+        shortCode:
+          type: string
+          description: Código corto único
+          example: aB3xK9m
+        originalUrl:
+          type: string
+          format: uri
+          description: URL original
+          example: https://ejemplo.com/muy/larga
+        shortUrl:
+          type: string
+          format: uri
+          description: URL corta completa
+          example: http://localhost:8080/aB3xK9m
+        createdAt:
+          type: string
+          format: date-time
+          description: Fecha de creación
+          example: '2024-03-15T10:30:00Z'
+        clicks:
+          type: integer
+          description: Número de clics
+          example: 42
+
+    UrlStatsResponse:
+      type: object
+      properties:
+        shortCode:
+          type: string
+          description: Código corto
+          example: aB3xK9m
+        originalUrl:
+          type: string
+          format: uri
+          description: URL original
+        totalClicks:
+          type: integer
+          description: Total de clics recibidos
+          example: 42
+        createdAt:
+          type: string
+          format: date-time
+          description: Fecha de creación
+        lastClickedAt:
+          type: string
+          format: date-time
+          nullable: true
+          description: Última vez que se hizo clic (null si nunca)
+
+    ErrorResponse:
+      type: object
+      required:
+        - error
+        - message
+        - status
+      properties:
+        error:
+          type: string
+          description: Tipo de error
+          example: Bad Request
+        message:
+          type: string
+          description: Descripción del error
+          example: La URL proporcionada no es válida
+        status:
+          type: integer
+          description: Código de estado HTTP
+          example: 400
